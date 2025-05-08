@@ -11,11 +11,45 @@ This guide will help you get started with PestoFTC and show you how to implement
 
 ### 1. Setting Up Your Robot Class
 ```java
-public class MyRobot extends PestoRobot {
+public class MyRobot extends LinearOpMode {
+    private DriveController driveController;
+    private DeterministicTracker tracker;
+    private TeleOpController teleOpController;
+
     @Override
-    public void init() {
-        super.init();
+    public void runOpMode() {
         // Initialize your robot components here
+        setDriveController(hardwareMap);
+        setTracker(hardwareMap);
+        setTeleOpController(driveController, tracker, hardwareMap);
+    }
+
+    private void setDriveController(HardwareMap hardwareMap) {
+        // Example using MecanumController
+        driveController = new MecanumController(hardwareMap);
+    }
+
+    private void setTracker(HardwareMap hardwareMap) {
+        // Example using MecanumTracker
+        tracker = new MecanumTracker.TrackerBuilder(
+            hardwareMap,
+            MOTOR_TICKS_PER_INCH,
+            SHAPE_VECTOR,
+            "frontLeft",
+            "frontRight",
+            "backLeft",
+            "backRight",
+            DcMotorSimple.Direction.FORWARD,
+            DcMotorSimple.Direction.FORWARD,
+            DcMotorSimple.Direction.FORWARD,
+            DcMotorSimple.Direction.FORWARD
+        ).build();
+    }
+
+    private void setTeleOpController(DriveController driveController, DeterministicTracker tracker, HardwareMap hardwareMap) {
+        teleOpController = new TeleOpController(driveController, hardwareMap);
+        // Configure IMU if needed
+        teleOpController.configureIMU(RevHubOrientationOnRobot.LogoFacingDirection.UP, RevHubOrientationOnRobot.UsbFacingDirection.FORWARD);
     }
 }
 ```
@@ -23,37 +57,53 @@ public class MyRobot extends PestoRobot {
 ### 2. Basic Drivebase Setup
 ```java
 // In your robot class
-private Drivebase drivebase;
+private DriveController driveController;
 
+private void setDriveController(HardwareMap hardwareMap) {
+    // For Mecanum drive
+    driveController = new MecanumController(hardwareMap);
+    
+    // Configure motor directions
+    driveController.configureMotorDirections(
+        DcMotorSimple.Direction.FORWARD,
+        DcMotorSimple.Direction.FORWARD,
+        DcMotorSimple.Direction.FORWARD,
+        DcMotorSimple.Direction.FORWARD
+    );
+    
+    // Set motor modes
+    driveController.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+    driveController.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+}
+```
+
+### 3. Using the TeleOp Controller
+```java
+// In your robot's loop
 @Override
-public void init() {
-    super.init();
-    drivebase = new MecanumDrivebase(hardwareMap);
-}
-```
+public void runOpMode() {
+    // ... initialization code ...
 
-### 3. Creating Your First Command
-```java
-public class DriveCommand extends Command {
-    private final Drivebase drivebase;
-    private final double power;
-
-    public DriveCommand(Drivebase drivebase, double power) {
-        this.drivebase = drivebase;
-        this.power = power;
+    waitForStart();
+    
+    while (opModeIsActive()) {
+        // Update speed based on gamepad input
+        teleOpController.updateSpeed(gamepad1);
+        
+        // Drive robot-centric
+        teleOpController.driveRobotCentric(
+            gamepad1.left_stick_y,
+            gamepad1.left_stick_x,
+            gamepad1.right_stick_x
+        );
+        
+        // Get robot position
+        Pose2D position = tracker.getCurrentPosition();
+        
+        // Get robot velocity
+        Pose2D velocity = tracker.getRobotVelocity();
     }
-
-    @Override
-    public void execute() {
-        drivebase.setPower(power);
-    }
 }
-```
-
-### 4. Using the Command System
-```java
-// In your teleop or autonomous
-CommandScheduler.getInstance().schedule(new DriveCommand(drivebase, 0.5));
 ```
 
 ## Next Steps
@@ -72,7 +122,7 @@ CommandScheduler.getInstance().schedule(new DriveCommand(drivebase, 0.5));
 
 4. **Use Tuning Tools**
    - Review the [Tuning Tools](Tuning-Tools) guide
-   - Optimize your robot's performance
+   - Use `DecelerationTuner`, `OdometryWidthTuner`, and `LocalizationTuner` for optimization
 
 ## Example Projects
 Check out our example projects in the repository for more detailed implementations:
