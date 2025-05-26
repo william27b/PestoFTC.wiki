@@ -13,6 +13,7 @@ PestoFTC is a comprehensive library for FIRST Tech Challenge (FTC) robotics deve
 
 ## Overview
 PestoFTC offers a modular and efficient approach to FTC robotics development, featuring:
+
 - Smoothing functions
 
 - Advanced gamepad usage
